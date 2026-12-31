@@ -1,0 +1,60 @@
+# config/RF/261217_RF_toy.yaml
+# - Models/RF/train_RF.py
+# RectifiedFlow 条件生成基线（螺旋 -> 双月）：官方建模移植（gnobitab/RectifiedFlow）
+# 公平性协议：与 BDF 同数据/网络/优化器/周期线；起点 = 噪声（生成式 p(y|x)），x 全程条件拼接
+
+# ======== 保存设置 ========
+save_name: 261217_RF_toy            # 实验名（YYMMDD_模型名_其它）
+save_dir: model_save/RF  # 产物根目录 -> model_save/RF/{save_name}/...
+save_ckpt_every: 10                  # 定期存档轮次
+
+# ======== 数据集设置（与 BDF 完全一致） ========
+dataset_name: ToyPair
+n_samples: 500
+source_dist: spiral
+target_dist: moon
+source_noise: 0.12
+target_noise: 0.05
+scale: 2.5
+val_ratio: 0.2
+seed: 42
+augment: true                  # 配对平移增强（仅作用于 train，build_utils 已按 split 切断）
+augment_prob: 0.5
+augment_shift: 0.1
+misalign_std: 0.1
+pair_noise: 0.0
+
+# ======== 网络结构（与 BDF 同构 Gen(5->2)，参数量一致） ========
+model_name: MLPPoint
+in_dim: 5                      # z(2) + t(1) + x(2)
+out_dim: 2
+hidden_dim: 512
+n_layers: 8
+
+# ======== RectifiedFlow 设置（官方建模移植） ========
+num_sample_steps: 50           # 默认采样步数（官方工作区 50-100）
+noise_config:
+  init_type: gaussian          # gaussian | uniform | sphere（官方 init_type）
+  noise_scale: 1.0             # 官方 init_noise_scale
+  eps: 1.0e-3                  # 时间调度下截断（官方语义）
+  sigma_variance: 0.0         # 官方 sigma_var；>0 转 SDE，基线为确定性 ODE
+  clip_range: null             # toy 点无界不裁剪；真实数据设 [-1.0, 1.0]
+
+# ======== 训练设置（与 BDF 完全一致） ========
+max_epoch: 300
+lr: 0.0001
+bs: 2
+val_bs: 512
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1, 2, 4, 8, 20, 50, 100]   # 统一 NFE 网格：质量-NFE 曲线 + NFE@95%
+eval_every: 10
+val_every: 10
+device: 4
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: toy_multistep        # 多步模型四格对比 + 演化 + 轨迹（trajectory 录制）
+vis_model_name: RectifiedFlow
+vis_every: 10
+vis_samples_num: 1000

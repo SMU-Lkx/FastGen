@@ -1,0 +1,69 @@
+# config/EDM/261224_EDM_facades.yaml
+# - Models/EDM/train_EDM.py / Models/EDM/eval_EDM.py
+
+
+# ======== 保存设置 ========
+save_name: 261224_EDM_facades        # 实验名（YYMMDD_模型名_数据名）
+save_dir: model_save/EDM             # 产物根目录 -> model_save/EDM/{save_name}/...
+save_ckpt_every: 10                 # 定期存档轮次
+
+# ======== 数据集设置（I2I_dataset.py，pix2pix 打包格式：左半照片、右半标签图；与 BDF/RegGen/Drift/CM-facades 完全一致） ========
+dataset_name: Facades
+data_root: /home/longkaixing/NCCT_CTA/data/facades
+seed: 42                            # 全套随机流（模型初始化/数据顺序）共用的种子（数据集本身不再接收 seed）
+img_size: 256                       # 输出边长 H=W（打包图为 2H x H，切半后天然 H x H）
+cond_side: right                    # 右半 = 标签图 = cond（源）；左半 = 照片 = target
+
+
+# ======== 网络结构（与 BDF/RegGen/Drift/CM-facades 共享同一 Unet2D backbone 配置） ========
+model_name: Unet2D                  # Models/Generator/Unet2D.py（公平性协议核心）
+in_channels: 6                      # z(3) + x(3) 通道拼接；t 走正弦嵌入 + FiLM 不占通道
+out_channels: 3
+base_channels: 64
+n_layers: 3
+
+# ======== 增广设置（util/augment.py 的 AugmentPipe 统一接管：变换/概率/条件向量维度皆由此块决定；
+#          数据集永远返回干净配对，aug_mlp 维度由 build_utils 从本块推导，yaml 不再出现数字） ========
+augment_pipe:
+  p: 0.3                            # 应用增广的概率
+  xflip: 1e8                        # 左右翻转（facades 标签图语义允许）
+  yflip: 0                          # 上下翻转会破坏建筑语义，关闭
+  scale: 1
+  rotate_frac: 1
+  rotate_frac_max: 0.083            # 官方默认，约 ±15°
+  aniso: 1
+  translate_frac: 1
+
+# ======== EDM 设置（忠实官方默认值；逐行对应见 Models/EDM/EDM.py docstring） ========
+num_sample_steps: 50                # 默认采样步数 N（Heun: NFE=2N-1）
+edm_config:
+  sigma_data: 0.5                   # 官方默认
+  sigma_min: 0.002                  # 官方默认
+  sigma_max: 80.0                   # 官方默认
+  rho: 7.0                          # Karras 网格 rho（官方默认）
+  P_mean: -1.2                      # 训练 lnσ ~ N(P_mean, P_std)，官方默认
+  P_std: 1.2
+  solver: heun                      # heun（官方 Algorithm 2）/ euler（官方 ablation_sampler）
+  S_churn: 0.0                      # 0=确定性；churn 强度需按数据调（论文 Appendix E.2），256x256 初探可试 80
+  S_tmin: 0.05                      # churn 生效噪声下界（3D 版沿用值）
+  S_tmax: 50.0                      # churn 生效噪声上界（3D 版沿用值）
+  S_noise: 1.003                    # 新噪声 std 膨胀系数（3D 版沿用值）
+
+# ======== 训练设置（与 BDF/RegGen/Drift/CM-facades 完全一致） ========
+max_epoch: 300
+lr: 0.0001
+bs: 8
+val_bs: 8                           # Drift OOM 教训：验证/可视化小批量
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1, 2, 4, 8, 18]        # 1-NFE 单次去噪；N 步 Heun = 2N-1 NFE（质量-NFE 前沿）
+eval_every: 10
+val_every: 10
+device: 4                           # 按空闲 NPU 设备号修改
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: image2d
+vis_model_name: EDM
+vis_every: 10
+vis_samples_num: 64

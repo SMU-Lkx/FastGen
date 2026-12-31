@@ -1,0 +1,54 @@
+# config/RegGen/261217_RegGen_toy.yaml
+# - Models/RegGen/train_RegGen.py
+# RegGen 配对回归基线（螺旋 -> 双月）
+# 公平性协议：与 261217_BDF_toy.yaml 数据/网络/优化器/周期线完全一致，仅模型与损失不同
+
+# ======== 保存设置 ========
+save_name: 261217_RegGen_toy       # 实验名（YYMMDD_模型名_其它）
+save_dir: model_save/RegGen        # 产物根目录 -> model_save/RegGen/{save_name}/...
+save_ckpt_every: 10                # 定期存档轮次（另有 latest_model.pt 双保险）
+
+# ======== 数据集设置（与 BDF 完全一致：同一份数据、同一种错位/增强） ========
+dataset_name: ToyPair
+n_samples: 500                # 配对样本总数（train+val）
+source_dist: spiral            # 源分布
+target_dist: moon              # 目标分布
+source_noise: 0.12             # 源分布噪声水平
+target_noise: 0.05             # 目标分布噪声水平
+scale: 2.5                     # 归一化尺度
+val_ratio: 0.2                 # 验证集比例（内部按 seed 切分）
+seed: 42
+augment: true                  # 配对平移增强（x,y 加同一扰动，位移 y-x 不变）
+augment_prob: 0.5
+augment_shift: 0.1
+misalign_std: 0.1    # 目标空间错位 σ（归一化坐标），模拟真实配准残差；0 = 完美对齐
+pair_noise: 0.0      # 值域配对噪声（一对多难度轴），默认关闭
+
+# ======== 网络结构（与 BDF 同构：Gen 以 (x, t=0, x) 喂入，参数量/容量一致） ========
+model_name: MLPPoint           # 网络工厂名（build_utils 零改动）
+in_dim: 5                      # 与 BDF 相同的输入维度（z/t/x 通道恒零占位）
+out_dim: 2
+hidden_dim: 512
+n_layers: 8
+
+# ======== RegGen 设置 ========
+num_sample_steps: 1            # 回归模型恒单步（接口对齐字段，sample 忽略步数）
+
+# ======== 训练设置（与 BDF 完全一致） ========
+max_epoch: 300
+lr: 0.0001  # 1e-4
+bs: 2
+val_bs: 512
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1]                # 回归无多步概念，只报单步档（nfe_1 列与 BDF 直接可比）
+eval_every: 10                 # 每 N 轮评估一次
+val_every: 10                  # 每 N 轮算一次验证集损失
+device: 4
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: toy_1step    # 单步模型三格图（vis_utils 分发；多步模型用 toy_multistep）
+vis_model_name: RegGen # 图标题中的模型名（可选字段）
+vis_every: 10
+vis_samples_num: 1000  # 可视化样本上限。toy数据可以全量可视化。

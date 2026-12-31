@@ -1,0 +1,55 @@
+# config/RegGen/261224_RegGen_facades.yaml
+# - Models/RegGen/train_RegGen.py
+
+# ======== 保存设置 ========
+save_name: 261224_RegGen_facades      # 实验名（YYMMDD_模型名_数据名）
+save_dir: model_save/RegGen           # 产物根目录 -> model_save/RegGen/{save_name}/...
+save_ckpt_every: 10                   # 定期存档轮次
+
+# ======== 数据集设置（与 BDF/EDM-facades 完全一致） ========
+dataset_name: Facades
+data_root: /home/longkaixing/NCCT_CTA/data/facades
+seed: 42                              # 全套随机流（模型初始化/数据顺序）共用的种子
+img_size: 256                         # 输出边长 H=W（打包图为 2H x H，切半后天然 H x H）
+cond_side: right                      # 右半 = 标签图 = cond（源）；左半 = 照片 = target
+
+# ======== 网络结构（与 BDF/EDM-facades 共享同一 Unet2D backbone 配置） ========
+model_name: Unet2D
+in_channels: 6
+out_channels: 3
+base_channels: 64
+n_layers: 3
+
+# ======== 增广设置（util/augment.py 的 AugmentPipe 统一接管：变换/概率/条件向量维度皆由此块决定；
+#          与 EDM/BDF 逐字一致（公平性协议）；数据集永远返回干净配对，勿再使用数据集级 augment 键） ========
+augment_pipe:
+  p: 0.3                              # 应用增广的概率
+  xflip: 1e8                          # 左右翻转（facades 标签图语义允许）
+  yflip: 0                            # 上下翻转会破坏建筑语义，关闭
+  scale: 1
+  rotate_frac: 1
+  rotate_frac_max: 0.083              # 官方默认，约 ±15°
+  aniso: 1
+  translate_frac: 1
+
+# ======== RegGen 设置 ========
+num_sample_steps: 1                  # 回归恒单步（接口对齐字段，sample 忽略步数）
+
+# ======== 训练设置（与 BDF/EDM-facades 完全一致） ========
+max_epoch: 300
+lr: 0.0001
+bs: 8
+val_bs: 32
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1]                      # 回归无多步概念，只报单步档
+eval_every: 10
+val_every: 10
+device: 5
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: image2d
+vis_model_name: RegGen
+vis_every: 10
+vis_samples_num: 64

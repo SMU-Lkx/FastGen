@@ -1,0 +1,56 @@
+# config/Drift/261217_Drift_toy.yaml
+# - Models/Drift/train_Drift.py
+# Drift 条件生成基线（螺旋 -> 双月）：Deng et al. NeurIPS 2026（lambertae/drifting）配对条件版
+# 公平性协议：与 BDF/RF/MF 同数据/网络容量(512x8, in_dim=5)/优化器/周期线；K=8 候选/条件（方案 a）
+
+# ======== 保存设置 ========
+save_name: 261217_Drift_toy        # 实验名（YYMMDD_模型名_其它）
+save_dir: model_save/Drift        # 产物根目录 -> model_save/Drift/{save_name}/...
+save_ckpt_every: 10
+
+# ======== 数据集设置（与 BDF/RF/MF 完全一致） ========
+dataset_name: ToyPair
+n_samples: 500
+source_dist: spiral
+target_dist: moon
+source_noise: 0.12
+target_noise: 0.05
+scale: 2.5
+val_ratio: 0.2
+seed: 42
+augment: true                  # 配对平移增强（仅作用于 train）
+augment_prob: 0.5
+augment_shift: 0.1
+misalign_std: 0.1
+pair_noise: 0.0
+
+# ======== 网络结构（Gen(5->2) 同构输入 eps+t0+x，容量与其余基线一致） ========
+model_name: MLPPoint
+in_dim: 5
+out_dim: 2
+hidden_dim: 512
+n_layers: 8
+
+# ======== Drift 设置（官方建模移植；见 Drift.py 头注释的对应关系与偏离注记） ========
+drift_config:
+  K: 8                         # 每条件组候选数（官方 gen_per_label=64；批内负样本版取 8）
+  R_list: [0.02, 0.05, 0.2]    # 官方默认核温度集合（作用于归一化距离）
+
+# ======== 训练设置（与 BDF/RF/MF 完全一致） ========
+max_epoch: 300
+lr: 0.0001
+bs: 2
+val_bs: 512
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1]                # Drift 原生 1-NFE，只报单步档
+eval_every: 10
+val_every: 10
+device: 4
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: toy_1step            # Drift 无轨迹，归入单步族（三格对比图）
+vis_model_name: Drift
+vis_every: 10
+vis_samples_num: 1000

@@ -1,0 +1,59 @@
+# config/CM/261224_CM_facades.yaml
+# - Models/CM/train_CM.py
+
+
+# ======== 保存设置 ========
+save_name: 261224_CM_facades        # 实验名（YYMMDD_模型名_数据名；facades 统一日期 261221）
+save_dir: model_save/CM             # 产物根目录 -> model_save/CM/{save_name}/...
+save_ckpt_every: 10                 # 定期存档轮次
+
+# ======== 数据集设置（I2I_dataset.py，pix2pix 打包格式：左半照片、右半标签图；与 BDF/RegGen/Drift-facades 完全一致） ========
+dataset_name: Facades
+data_root: /home/longkaixing/NCCT_CTA/data/facades
+seed: 42                            # 全套随机流（模型初始化/数据顺序/数据增强）共用的种子
+img_size: 256                       # 输出边长 H=W（打包图为 2H x H，切半后天然 H x H）
+cond_side: right                    # 右半 = 标签图 = cond（源）；左半 = 照片 = target
+augment: true                       # 配对水平翻转（仅作用于 train）
+augment_prob: 0.5
+
+# ======== 网络结构（与 BDF/RegGen/Drift-facades 共享同一 Unet2D backbone 配置） ========
+model_name: Unet2D                  # Models/Generator/Unet2D.py（公平性协议核心）
+in_channels: 6                      # z(3) + x(3) 通道拼接；t 走正弦嵌入 + FiLM 不占通道
+out_channels: 3
+base_channels: 64
+n_layers: 3
+
+# ======== CM 设置（忠实官方默认值；逐行对应见 Models/CM/CM.py docstring） ========
+num_sample_steps: 4                 # 默认采样 NFE；sample_steps=1 即单步直达
+cm_config:
+  sigma_data: 0.5                   # 官方默认
+  sigma_min: 0.002                  # 官方默认
+  sigma_max: 80.0                   # 官方默认
+  rho: 7.0                          # Karras 网格 rho
+  start_scales: 2                   # 渐进 N 起点 s0（官方 CT）
+  end_scales: 200                   # 渐进 N 终点 s1（ImageNet-64 配置；LSUN 用 150）
+  total_steps: 15000                # = ceil(400/8) iter/epoch x 300 epoch；改 bs/数据量/轮数时重算
+  start_ema: 0.95                   # 官方 adaptive EMA 的 mu0
+  ema_cap: 0.9999                   # mu 上限，防官方初期 >1 的怪癖
+  loss_norm: lpips                  # l2 | lpips；官方 CT 原版为 lpips（首跑 l2 已实证塌缩为条件均值，留作负结果对照）
+  lpips_net: vgg                    # lpips backbone：vgg | alex（官方具体用哪个以仓库为准，做成配置项）
+  l2_weight: 0.0                    # lpips 模式下叠加 L2 的权重（0=纯 LPIPS，忠实官方）
+
+# ======== 训练设置（与 BDF/RegGen/Drift-facades 完全一致） ========
+max_epoch: 300
+lr: 0.0001
+bs: 8
+val_bs: 8                           # Drift OOM 教训：验证/可视化小批量
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1, 2, 4]              # CM 多步重注新鲜噪声，paired MSE 可能随 NFE 上升（机制特性，非 bug）
+eval_every: 10
+val_every: 10
+device: 1
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: image2d
+vis_model_name: CM
+vis_every: 10
+vis_samples_num: 64

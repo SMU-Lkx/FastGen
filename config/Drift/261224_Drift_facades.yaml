@@ -1,0 +1,48 @@
+# config/Drift/261224_Drift_facades.yaml
+# - Models/Drift/train_Drift.py
+
+
+# ======== 保存设置 ========
+save_name: 261224_Drift_facades        # 实验名（YYMMDD_模型名_数据名）
+save_dir: model_save/Drift            # 产物根目录 -> model_save/Drift/{save_name}/...
+save_ckpt_every: 10                   # 定期存档轮次
+
+# ======== 数据集设置（与 BDF/RegGen-facades 完全一致） ========
+dataset_name: Facades
+data_root: /home/longkaixing/NCCT_CTA/data/facades
+seed: 42                              # 全套随机流（模型初始化/数据顺序/数据增强）共用的种子
+img_size: 256                         # 输出边长 H=W（打包图为 2H x H，切半后天然 H x H）
+cond_side: right                      # 右半 = 标签图 = cond（源）；左半 = 照片 = target
+augment: true                         # 配对水平翻转（仅作用于 train）
+augment_prob: 0.5
+
+# ======== 网络结构（与 BDF/RegGen-facades 共享同一 Unet2D backbone 配置） ========
+model_name: Unet2D
+in_channels: 6
+out_channels: 3
+base_channels: 64
+n_layers: 3
+
+# ======== Drift 设置（官方建模移植；核温度作用于批内归一化距离，对像素尺度鲁棒，先沿用 toy 值） ========
+drift_config:
+  K: 8                               # 每条件组候选数（bs=8 -> 每步 64 张图前向；OOM 优先降 K 不降 bs）
+  R_list: [0.02, 0.05, 0.2]        # 官方默认核温度集合（观察 scale 轨迹：健康形态 0.2 -> 0.8 -> 0.6）
+
+# ======== 训练设置（与 BDF/RegGen-facades 完全一致） ========
+max_epoch: 300
+lr: 0.0001
+bs: 8
+val_bs: 8
+betas: [0.9, 0.99]
+ema_update_every: 1
+eval_steps: [1]                      # Drift 原生 1-NFE，只报单步档
+eval_every: 10
+val_every: 10
+device: 7
+resume: 0
+
+# ==== 可视化设置 ====
+vis_type: image2d
+vis_model_name: Drift
+vis_every: 10
+vis_samples_num: 64
